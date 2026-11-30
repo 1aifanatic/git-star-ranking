@@ -1,14 +1,23 @@
 import { error } from '@sveltejs/kit';
+import { waitUntil } from 'cloudflare:workers';
 import { PAGE_SIZE } from './config.ts';
 import { percentile, rankOf, type Histogram } from './rank.ts';
 import { slug, type Board, type Meta, type OwnerEntry, type RepoEntry } from './snapshot.ts';
 import { cached, get } from './store.ts';
 
-let meta: { value?: Meta; read: number } = { read: 0 };
+let meta = { value: Promise.resolve<Meta | undefined>(undefined), read: 0 };
 
 /** The latest snapshot's summary, re-read at most once a minute per isolate */
 export async function readMeta() {
-  if (Date.now() - meta.read > 60_000) meta = { value: await get<Meta>('meta'), read: Date.now() };
+  if (Date.now() - meta.read > 60_000) {
+    const value = get<Meta>('meta');
+    meta = { value, read: Date.now() };
+    waitUntil(
+      value.catch(() => {
+        if (meta.value === value) meta.read = 0;
+      })
+    );
+  }
   return meta.value;
 }
 

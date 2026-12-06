@@ -78,8 +78,7 @@ export function draw(facts: Facts | undefined, options: BadgeOptions): Drawn {
 async function describe(url: URL, login: string, repo?: string) {
   const options = readBadge(url.searchParams, repo ? 'repo' : 'account');
   const facts = repo ? await repoFacts(login, repo, options.show) : await ownerFacts(login);
-  // read on every README view, and a rank only moves when a snapshot lands,
-  // though a badge with nothing to show may have something after the next count
+  // cached an hour as READMEs fetch it on every view, but an empty one may fill in sooner
   const seconds = valueOf(facts, options.show) ? 3600 : 300;
   const headers = { 'x-browser-cache': `public, max-age=${seconds}` };
   return { drawn: draw(facts, options), seconds, headers };
